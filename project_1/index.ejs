@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>NutriMap Store Finder</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css">
+  <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js"></script>
+  <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js"></script>
+  <style>
+  body {
+    background: #f8f9fb;
+  }
+
+  #userButton {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    z-index: 1000;
+    border-radius: 25px;
+    padding: 10px 20px;
+  }
+
+  #userPanel {
+    display: none;
+    position: fixed;
+    right: 25px;
+    bottom: 80px;
+    width: 360px;
+    z-index: 1000;
+  }
+
+  .user-panel-header {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .user-panel-header .btn {
+    flex: 1;
+  }
+
+  .user-form {
+    display: none;
+  }
+
+  .user-form.active {
+    display: block;
+  }
+
+  #userStatus,
+  #signedInMenu {
+    display: none;
+  }
+
+  .disease-list {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 10px 12px;
+    background: #fff;
+  }
+
+  .disease-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .disease-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .search-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 0;
+    border: 1px solid #212529;
+    background: #fff;
+  }
+
+  .search-cell {
+    border-right: 1px solid #212529;
+    border-bottom: 1px solid #212529;
+    padding: 16px 14px;
+    min-height: 110px;
+  }
+
+  .search-cell:nth-child(3),
+  .search-cell:nth-child(6),
+  .search-cell:nth-child(7) {
+    border-right: none;
+  }
+
+  .search-label {
+    font-weight: 600;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+
+  .search-cell input {
+    margin-bottom: 8px;
+  }
+
+  .search-cell input:last-child {
+    margin-bottom: 0;
+  }
+
+  .search-store {
+    grid-column: span 4;
+  }
+
+  .search-city,
+  .search-zip,
+  .search-nutrient {
+    grid-column: span 4;
+  }
+
+  .search-submit {
+    grid-column: 1 / -1;
+    border-bottom: none;
+    border-right: none;
+    padding: 18px;
+    text-align: center;
+  }
+
+  .search-hint {
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  .panel-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .panel-close-btn {
+    padding: 0 10px;
+    line-height: 1.2;
+  }
+
+  .search-summary {
+    margin-top: 12px;
+    text-align: center;
+    color: #495057;
+    font-weight: 500;
+  }
+
+  .expand-btn {
+    min-width: 32px;
+    padding: 0 8px;
+    font-weight: 700;
+  }
+
+  .product-match-row td {
+    background: #f8f9fb;
+    border-top: none;
+  }
+
+  .matched-products {
+    padding: 8px 0;
+  }
+
+  .matched-product-item {
+    padding: 8px 10px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background: #fff;
+    margin-bottom: 8px;
+  }
+
+  .matched-product-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .matched-product-meta {
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-top: 4px;
+  }
+
+  @media (max-width: 767px) {
+    .search-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .search-store,
+    .search-city,
+    .search-zip,
+    .search-nutrient,
+    .search-submit {
+      grid-column: auto;
+    }
+
+    .search-cell {
+      border-right: none;
+    }
+
+    .search-cell:last-child {
+      border-bottom: none;
+    }
+  }
+  </style>
+</head>
+
+<body>
+  <button id="userButton" class="btn btn-dark">User</button>
+
+  <div id="userPanel" class="card shadow">
+    <div class="card-body">
+      <h5 class="mb-3">User Access</h5>
+
+      <div id="userStatus" class="alert alert-success py-2 px-3 mb-3"></div>
+
+      <div id="signedOutMenu">
+        <div class="user-panel-header">
+          <button id="showLoginBtn" class="btn btn-primary btn-sm" type="button">Log In</button>
+          <button id="showSignupBtn" class="btn btn-outline-primary btn-sm" type="button">Create Account</button>
+        </div>
+
+        <div id="loginForm" class="user-form active">
+          <input type="email" id="loginEmail" class="form-control mb-2" placeholder="Email address">
+          <input type="password" id="loginPassword" class="form-control mb-2" placeholder="Password">
+          <button onclick="loginUser()" class="btn btn-primary btn-block">Log In</button>
+        </div>
+
+        <div id="signupForm" class="user-form">
+          <input type="text" id="signupName" class="form-control mb-2" placeholder="Name">
+          <input type="email" id="signupEmail" class="form-control mb-2" placeholder="Email address">
+          <input type="password" id="signupPassword" class="form-control mb-2" placeholder="Password">
+          <input type="number" step="any" id="signupLat" class="form-control mb-2" placeholder="Latitude (optional)">
+          <input type="number" step="any" id="signupLng" class="form-control mb-2" placeholder="Longitude (optional)">
+          <button onclick="createUser()" class="btn btn-success btn-block">Create Account</button>
+        </div>
+      </div>
+
+      <div id="signedInMenu">
+        <button onclick="logoutUser()" class="btn btn-outline-danger btn-block mb-3">Log Out</button>
+        <h6 class="mb-2">Disease Selection</h6>
+        <div id="diseaseList" class="disease-list mb-3">
+          <div class="text-muted">Loading diseases...</div>
+        </div>
+        <button onclick="saveDiseaseSelection()" class="btn btn-primary btn-block">Save Disease Selection</button>
+
+        <hr>
+        <button onclick="deleteAccount()" class="btn btn-link btn-block text-danger btn-sm">Delete My Account</button>
+      </div>
+
+      <p id="userMessage" class="mt-3 mb-0 text-muted"></p>
+    </div>
+  </div>
+
+  <div class="container mt-4">
+    <h2>NutriMap Store Search</h2>
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="search-grid">
+          <div class="search-cell search-store">
+            <div class="search-label">Store</div>
+            <input type="text" id="storeSearch" class="form-control" placeholder="Store name">
+          </div>
+
+          <div class="search-cell search-city">
+            <div class="search-label">City</div>
+            <input type="text" id="citySearch" class="form-control" placeholder="City">
+          </div>
+
+          <div class="search-cell search-zip">
+            <div class="search-label">Zip Code</div>
+            <input type="text" id="zipSearch" class="form-control" placeholder="Zip code">
+          </div>
+
+          <div class="search-cell search-nutrient">
+            <div class="search-label">Carb</div>
+            <div class="search-hint">Use >= and <= filters</div>
+            <input type="number" step="any" id="carbMin" class="form-control" placeholder="Carb >= ">
+            <input type="number" step="any" id="carbMax" class="form-control" placeholder="Carb <= ">
+          </div>
+
+          <div class="search-cell search-nutrient">
+            <div class="search-label">Sugar</div>
+            <div class="search-hint">Use >= and <= filters</div>
+            <input type="number" step="any" id="sugarMin" class="form-control" placeholder="Sugar >= ">
+            <input type="number" step="any" id="sugarMax" class="form-control" placeholder="Sugar <= ">
+          </div>
+
+          <div class="search-cell search-nutrient">
+            <div class="search-label">Fiber</div>
+            <div class="search-hint">Use >= and <= filters</div>
+            <input type="number" step="any" id="fiberMin" class="form-control" placeholder="Fiber >= ">
+            <input type="number" step="any" id="fiberMax" class="form-control" placeholder="Fiber <= ">
+          </div>
+
+          <div class="search-cell search-submit">
+            <button onclick="searchStores()" class="btn btn-primary px-5">Search Button</button>
+            <div id="searchSummary" class="search-summary">Search to see matching stores.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-7">
+        <h4>Stores</h4>
+        <table class="table table-sm table-striped">
+          <thead>
+            <tr><th></th><th>Name</th><th>Address</th><th>City</th><th>Action</th></tr>
+          </thead>
+          <tbody id="storeTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="col-md-5" id="productSection" style="display:none; border-left: 1px solid #dee2e6;">
+        <div class="panel-header-row mb-2">
+          <h5 id="activeStoreName" class="mb-0">Manage Products</h5>
+          <button type="button" class="btn btn-outline-secondary btn-sm panel-close-btn" onclick="closeProductSection()">&times;</button>
+        </div>
+        <div class="card bg-light mb-3">
+            <div class="card-body p-2">
+                <input type="password" id="adminPass" class="form-control form-control-sm mb-2" placeholder="Enter Password to Edit">
+                <div class="input-group">
+                  <input type="text" id="newFdcId" class="form-control form-control-sm" placeholder="FDC ID">
+                  <div class="input-group-append">
+                    <button class="btn btn-success btn-sm" onclick="addProduct()">Add</button>
+                  </div>
+                </div>
+            </div>
+        </div>
+        <table class="table table-sm">
+          <thead>
+            <tr><th>ID</th><th>Name</th><th>Action</th></tr>
+          </thead>
+          <tbody id="productTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentStoreId = null;
+    let currentUser = null;
+    let allDiseases = [];
+    let selectedDiseaseIds = [];
+    let currentSearchFilters = {};
+    function checkAuth() {
+      if ($('#adminPass').val()) return true;
+      alert('Enter the catalog edit key first.');
+      return false;
+    }
+
+    function searchStores() {
+      const name = $('#storeSearch').val();
+      const city = $('#citySearch').val();
+      const zip = $('#zipSearch').val();
+      const carbMin = $('#carbMin').val();
+      const carbMax = $('#carbMax').val();
+      const sugarMin = $('#sugarMin').val();
+      const sugarMax = $('#sugarMax').val();
+      const fiberMin = $('#fiberMin').val();
+      const fiberMax = $('#fiberMax').val();
+
+      currentSearchFilters = {
+        carbs_min: carbMin,
+        carbs_max: carbMax,
+        sugar_min: sugarMin,
+        sugar_max: sugarMax,
+        fiber_min: fiberMin,
+        fiber_max: fiberMax,
+        user_id: currentUser ? currentUser.user_id : ''
+      };
+
+      const params = new URLSearchParams({
+        search: name,
+        city: city,
+        zip_code: zip,
+        ...currentSearchFilters
+      });
+
+      let url = `/api/stores?${params.toString()}`;
+
+      closeProductSection();
+
+      $.get(url, function(data) {
+        let rows = '';
+        $('#searchSummary').text(`Found ${data.length} store${data.length === 1 ? '' : 's'}.`);
+
+        data.forEach(store => {
+          rows += `<tr>
+            <td><button class="btn btn-outline-secondary btn-sm expand-btn" onclick="toggleMatchingProducts('${store.store_id}', this)">&gt;</button></td>
+            <td>${store.store_name}</td>
+            <td>${store.address || 'N/A'}</td>
+            <td>${store.city}</td>
+            <td><button class="btn btn-info btn-sm" onclick="manageStore('${store.store_id}', '${store.store_name}')">Manage</button></td>
+          </tr>
+          <tr id="products-${store.store_id}" class="product-match-row" style="display:none;">
+            <td colspan="5"><div class="matched-products text-muted">Click &gt; to load matching products.</div></td>
+          </tr>`;
+        });
+
+        if (data.length === 0) {
+          rows = '<tr><td colspan="5" class="text-center text-muted">No stores matched this search.</td></tr>';
+        }
+
+        $('#storeTableBody').html(rows);
+      });
+    }
+
+    function toggleMatchingProducts(storeId, button) {
+      const detailRow = $(`#products-${storeId}`);
+      const isVisible = detailRow.is(':visible');
+
+      if (isVisible) {
+        detailRow.hide();
+        $(button).html('&gt;');
+        return;
+      }
+
+      $('.product-match-row').hide();
+      $('.expand-btn').html('&gt;');
+      detailRow.show().find('.matched-products').html('<div class="text-muted">Loading matching products...</div>');
+      $(button).html('&or;');
+
+      const params = new URLSearchParams({
+        store_id: storeId,
+        ...currentSearchFilters
+      });
+
+      $.get(`/api/store-products?${params.toString()}`, function(data) {
+        if (!data.length) {
+          detailRow.find('.matched-products').html('<div class="text-muted">No products in this store satisfy the current filters.</div>');
+          return;
+        }
+
+        let html = '';
+        data.forEach(product => {
+          html += `
+            <div class="matched-product-item">
+              <div><strong>${product.food_name || 'Unknown Product'}</strong> (${product.fdc_id})</div>
+              <div class="matched-product-meta">
+                Carb: ${product.carbs_g ?? 'N/A'} | Sugar: ${product.sugar_g ?? 'N/A'} | Fiber: ${product.fiber_g ?? 'N/A'} | Sodium: ${product.sodium_mg ?? 'N/A'} | Sat Fat: ${product.saturated_fat_g ?? 'N/A'}
+              </div>
+            </div>
+          `;
+        });
+        detailRow.find('.matched-products').html(html);
+      }).fail(function() {
+        detailRow.find('.matched-products').html('<div class="text-danger">Unable to load matching products.</div>');
+      });
+    }
+
+    function manageStore(id, name) {
+      currentStoreId = id;
+      $('#activeStoreName').text(`Managing: ${name}`);
+      $('#productSection').show();
+      loadProducts();
+    }
+
+    function closeProductSection() {
+      currentStoreId = null;
+      $('#productSection').hide();
+      $('#activeStoreName').text('Manage Products');
+      $('#productTableBody').html('');
+      $('#newFdcId').val('');
+    }
+
+    function loadProducts() {
+      $.get(`/api/store-products?store_id=${currentStoreId}`, function(data) {
+        let rows = '';
+        data.forEach(p => {
+          rows += `<tr>
+            <td>${p.fdc_id}</td>
+            <td style="font-size: 0.85rem;">${p.food_name || 'Unknown Product'}</td>
+            <td><button class="btn btn-outline-danger btn-sm" onclick="deleteProduct('${p.fdc_id}')">&times;</button></td>
+          </tr>`;
+        });
+        $('#productTableBody').html(rows);
+      });
+    }
+
+    function addProduct() {
+      if (!checkAuth()) return;
+      const fdcId = $('#newFdcId').val();
+      $.ajax({
+        url: `/api/store-products/${currentStoreId}/${fdcId}`,
+        headers: { 'X-Catalog-Key': $('#adminPass').val() },
+        error: function() { alert('Unable to edit the catalog. Check the edit key and server settings.'); },
+        type: 'PUT',
+        success: function() {
+          $('#newFdcId').val('');
+          loadProducts();
+        }
+      });
+    }
+
+    function deleteProduct(fdcId) {
+      if (!checkAuth()) return;
+      $.ajax({
+        url: `/api/store-products/${currentStoreId}/${fdcId}`,
+        headers: { 'X-Catalog-Key': $('#adminPass').val() },
+        error: function() { alert('Unable to edit the catalog. Check the edit key and server settings.'); },
+        type: 'DELETE',
+        success: function() { loadProducts(); }
+      });
+    }
+
+    $('#userButton').click(function() {
+      if (currentUser) {
+        loadDiseaseSelection();
+      }
+      $('#userPanel').toggle();
+    });
+
+    $('#showLoginBtn').click(function() {
+      switchUserMode('login');
+    });
+
+    $('#showSignupBtn').click(function() {
+      switchUserMode('signup');
+    });
+
+    function switchUserMode(mode) {
+      const isLogin = mode === 'login';
+      $('#loginForm').toggleClass('active', isLogin);
+      $('#signupForm').toggleClass('active', !isLogin);
+      $('#showLoginBtn').toggleClass('btn-primary', isLogin).toggleClass('btn-outline-primary', !isLogin);
+      $('#showSignupBtn').toggleClass('btn-primary', !isLogin).toggleClass('btn-outline-primary', isLogin);
+      $('#userMessage').text('');
+    }
+
+    function updateUserPanel() {
+      if (currentUser) {
+        $('#userStatus')
+          .html(`Signed in as <strong>${currentUser.name}</strong><br><small>${currentUser.email}</small>`)
+          .show();
+        $('#signedOutMenu').hide();
+        $('#signedInMenu').show();
+      } else {
+        $('#userStatus').hide().text('');
+        $('#signedOutMenu').show();
+        $('#signedInMenu').hide();
+        $('#diseaseList').html('<div class="text-muted">Loading diseases...</div>');
+      }
+    }
+
+    function renderDiseaseList() {
+      if (!allDiseases.length) {
+        $('#diseaseList').html('<div class="text-muted">No diseases found.</div>');
+        return;
+      }
+
+      let html = '';
+      allDiseases.forEach(function(disease) {
+        const checked = selectedDiseaseIds.includes(Number(disease.disease_id)) ? 'checked' : '';
+        html += `
+          <label class="disease-item">
+            <input type="checkbox" class="disease-checkbox" value="${disease.disease_id}" ${checked}>
+            <span>${disease.disease_name}</span>
+          </label>
+        `;
+      });
+
+      $('#diseaseList').html(html);
+    }
+
+    function loadDiseaseSelection() {
+      if (!currentUser) return;
+
+      $('#diseaseList').html('<div class="text-muted">Loading diseases...</div>');
+
+      $.when(
+        $.get('/api/diseases'),
+        $.get(`/api/users/${currentUser.user_id}/diseases`)
+      ).done(function(diseaseResponse, userDiseaseResponse) {
+        allDiseases = diseaseResponse[0];
+        selectedDiseaseIds = userDiseaseResponse[0].map(function(disease) {
+          return Number(disease.disease_id);
+        });
+        renderDiseaseList();
+      }).fail(function() {
+        $('#diseaseList').html('<div class="text-danger">Unable to load diseases.</div>');
+      });
+    }
+
+    function saveDiseaseSelection() {
+      if (!currentUser) return;
+
+      const diseaseIds = $('.disease-checkbox:checked').map(function() {
+        return Number($(this).val());
+      }).get();
+
+      $.ajax({
+        url: `/api/users/${currentUser.user_id}/diseases`,
+        type: 'PUT',
+        contentType: 'application/json',
+        data: JSON.stringify({ disease_ids: diseaseIds }),
+        success: function() {
+          selectedDiseaseIds = diseaseIds;
+          $('#userMessage').text('Disease selection saved.');
+        },
+        error: function() {
+          $('#userMessage').text('Failed to save disease selection.');
+        }
+      });
+    }
+
+    function loginUser() {
+      const payload = {
+        email: $('#loginEmail').val().trim(),
+        password: $('#loginPassword').val()
+      };
+
+      if (!payload.email || !payload.password) {
+        $('#userMessage').text('Please enter both email and password.');
+        return;
+      }
+
+      $.ajax({
+        url: '/api/login',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(payload),
+        success: function(result) {
+          currentUser = result.user;
+          updateUserPanel();
+          loadDiseaseSelection();
+          $('#userMessage').text(`Welcome back, ${result.user.name}.`);
+          $('#loginPassword').val('');
+        },
+        error: function(err) {
+          currentUser = null;
+          updateUserPanel();
+          const message = err.responseJSON && err.responseJSON.message
+            ? err.responseJSON.message
+            : 'Login failed.';
+          $('#userMessage').text(message);
+        }
+      });
+    }
+
+    function createUser() {
+      const user = {
+        name: $('#signupName').val().trim(),
+        email: $('#signupEmail').val().trim(),
+        password: $('#signupPassword').val(),
+        location_latitude: $('#signupLat').val(),
+        location_longitude: $('#signupLng').val()
+      };
+
+      if (!user.name || !user.email || !user.password) {
+        $('#userMessage').text('Name, email, and password are required.');
+        return;
+      }
+
+      $.ajax({
+        url: '/api/users',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(user),
+        success: function(result) {
+          currentUser = result.user;
+          updateUserPanel();
+          loadDiseaseSelection();
+          $('#userMessage').text(`Account created. Your user ID is ${result.user.user_id}.`);
+          $('#signupName, #signupEmail, #signupPassword, #signupLat, #signupLng').val('');
+          $('#loginEmail').val(result.user.email);
+        },
+        error: function(err) {
+          currentUser = null;
+          updateUserPanel();
+          const message = err.responseJSON && err.responseJSON.message
+            ? err.responseJSON.message
+            : 'Failed to create user.';
+          $('#userMessage').text(message);
+        }
+      });
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      allDiseases = [];
+      selectedDiseaseIds = [];
+      $('#loginEmail, #loginPassword, #signupName, #signupEmail, #signupPassword, #signupLat, #signupLng').val('');
+      switchUserMode('login');
+      updateUserPanel();
+      $('#userMessage').text('Logged out.');
+    }
+
+    function deleteAccount() {
+        if (!currentUser) return;
+        const confirmed = confirm("Are you sure you want to permanently delete your account? This action cannot be undone.");
+        if (confirmed) {
+            $.ajax({
+                url: `/api/users/${currentUser.user_id}`,
+                type: 'DELETE',
+                success: function(result) {
+                    alert(result.message);
+                    logoutUser(); 
+                },
+                error: function(err) {
+                    const message = err.responseJSON && err.responseJSON.message 
+                        ? err.responseJSON.message 
+                        : 'Failed to delete account.';
+                    $('#userMessage').text(message).addClass('text-danger');
+                }
+            });
+        }
+    }    
+
+    updateUserPanel();
+  </script>
+</body>
+</html>
