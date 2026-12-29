@@ -7,4 +7,5 @@ export interface Store {
   zip_code?: string;
   latitude?: number;
   longitude?: number;
+  distance_km?: number | null;
 }

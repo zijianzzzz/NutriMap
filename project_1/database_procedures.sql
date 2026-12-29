@@ -47,7 +47,7 @@ BEGIN
     DECLARE v_carbs_max DECIMAL(10,2) DEFAULT p_carbs_max;
 
     IF p_user_id IS NOT NULL THEN
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_fiber_min)
         INTO v_fiber_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -56,7 +56,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_fiber_min IS NULL OR dr.nutrient_threshold > v_fiber_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_fiber_max)
         INTO v_fiber_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -65,7 +65,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_fiber_max IS NULL OR dr.nutrient_threshold < v_fiber_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_sugar_min)
         INTO v_sugar_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -74,7 +74,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_sugar_min IS NULL OR dr.nutrient_threshold > v_sugar_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_sugar_max)
         INTO v_sugar_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -83,7 +83,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_sugar_max IS NULL OR dr.nutrient_threshold < v_sugar_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_sodium_min)
         INTO v_sodium_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -92,7 +92,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_sodium_min IS NULL OR dr.nutrient_threshold > v_sodium_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_sodium_max)
         INTO v_sodium_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -101,7 +101,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_sodium_max IS NULL OR dr.nutrient_threshold < v_sodium_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_satfat_min)
         INTO v_satfat_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -110,7 +110,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_satfat_min IS NULL OR dr.nutrient_threshold > v_satfat_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_satfat_max)
         INTO v_satfat_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -119,7 +119,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_satfat_max IS NULL OR dr.nutrient_threshold < v_satfat_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_carbs_min)
         INTO v_carbs_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -128,7 +128,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_carbs_min IS NULL OR dr.nutrient_threshold > v_carbs_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_carbs_max)
         INTO v_carbs_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -145,6 +145,8 @@ BEGIN
         s.city,
         s.state,
         s.zip_code,
+        s.latitude,
+        s.longitude,
         COUNT(*) AS matching_product_count
     FROM Store s
     JOIN StoreProduct sp ON s.store_id = sp.store_id
@@ -171,7 +173,7 @@ BEGIN
       AND (v_satfat_min IS NULL OR pn.saturated_fat_g >= v_satfat_min)
       AND (v_satfat_max IS NULL OR pn.saturated_fat_g <= v_satfat_max)
     GROUP BY
-        s.store_id, s.store_name, s.address, s.city, s.state, s.zip_code
+        s.store_id, s.store_name, s.address, s.city, s.state, s.zip_code, s.latitude, s.longitude
     HAVING COUNT(*) > 0
     ORDER BY s.store_name;
 END;

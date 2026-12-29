@@ -2,6 +2,7 @@ var express = require('express');
 var bodyParser = require('body-parser');
 var mysql = require('mysql2');
 var path = require('path');
+const { parseOrigin, rankStores } = require('../shared/distance');
 // Configure an isolated development database. Never commit database credentials.
 for (const key of ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME']) {
     if (!process.env[key]) throw new Error('Missing required environment variable: ' + key);
@@ -63,7 +64,7 @@ BEGIN
     DECLARE v_carbs_max DECIMAL(10,2) DEFAULT p_carbs_max;
 
     IF p_user_id IS NOT NULL THEN
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_fiber_min)
         INTO v_fiber_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -72,7 +73,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_fiber_min IS NULL OR dr.nutrient_threshold > v_fiber_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_fiber_max)
         INTO v_fiber_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -81,7 +82,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_fiber_max IS NULL OR dr.nutrient_threshold < v_fiber_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_sugar_min)
         INTO v_sugar_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -90,7 +91,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_sugar_min IS NULL OR dr.nutrient_threshold > v_sugar_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_sugar_max)
         INTO v_sugar_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -99,7 +100,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_sugar_max IS NULL OR dr.nutrient_threshold < v_sugar_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_sodium_min)
         INTO v_sodium_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -108,7 +109,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_sodium_min IS NULL OR dr.nutrient_threshold > v_sodium_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_sodium_max)
         INTO v_sodium_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -117,7 +118,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_sodium_max IS NULL OR dr.nutrient_threshold < v_sodium_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_satfat_min)
         INTO v_satfat_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -126,7 +127,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_satfat_min IS NULL OR dr.nutrient_threshold > v_satfat_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_satfat_max)
         INTO v_satfat_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -135,7 +136,7 @@ BEGIN
           AND dr.limit_type = 'MAX'
           AND (v_satfat_max IS NULL OR dr.nutrient_threshold < v_satfat_max);
 
-        SELECT MAX(dr.nutrient_threshold)
+        SELECT COALESCE(MAX(dr.nutrient_threshold), v_carbs_min)
         INTO v_carbs_min
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -144,7 +145,7 @@ BEGIN
           AND dr.limit_type = 'MIN'
           AND (v_carbs_min IS NULL OR dr.nutrient_threshold > v_carbs_min);
 
-        SELECT MIN(dr.nutrient_threshold)
+        SELECT COALESCE(MIN(dr.nutrient_threshold), v_carbs_max)
         INTO v_carbs_max
         FROM UserDisease ud
         JOIN DiseaseRule dr ON ud.disease_id = dr.disease_id
@@ -161,6 +162,8 @@ BEGIN
         s.city,
         s.state,
         s.zip_code,
+        s.latitude,
+        s.longitude,
         COUNT(*) AS matching_product_count
     FROM Store s
     JOIN StoreProduct sp ON s.store_id = sp.store_id
@@ -187,7 +190,7 @@ BEGIN
       AND (v_satfat_min IS NULL OR pn.saturated_fat_g >= v_satfat_min)
       AND (v_satfat_max IS NULL OR pn.saturated_fat_g <= v_satfat_max)
     GROUP BY
-        s.store_id, s.store_name, s.address, s.city, s.state, s.zip_code
+        s.store_id, s.store_name, s.address, s.city, s.state, s.zip_code, s.latitude, s.longitude
     HAVING COUNT(*) > 0
     ORDER BY s.store_name;
 END
@@ -359,18 +362,6 @@ function getStoreSearchProcedureParams(query) {
     ];
 }
 
-function hasNutritionSearch(query) {
-    return Boolean(
-        query.user_id ||
-        query.carbs_min || query.carbs_max ||
-        query.sugar_min || query.sugar_max ||
-        query.fiber_min || query.fiber_max ||
-        query.sodium_min || query.sodium_max ||
-        query.saturated_fat_min || query.saturated_fat_max
-    );
-}
-
-
 app.get('/', function(req, res) {
   res.render('index', { title: 'NutriMap - Store Search' });
 });
@@ -380,28 +371,35 @@ app.get('/success', function(req, res) {
 });
 
 
-app.get('/api/stores', function(req, res) {
-    var sql;
-    var params;
-
-    if (hasNutritionSearch(req.query)) {
-        params = getStoreSearchProcedureParams(req.query);
-        sql = `CALL SearchStoresByNutrition(${params.map(function() { return '?'; }).join(', ')})`;
-    } else {
-        params = [
-            req.query.search || null,
-            req.query.city || null,
-            req.query.state || null,
-            req.query.zip_code || null
-        ];
-        sql = `CALL SearchStoresBasic(${params.map(function() { return '?'; }).join(', ')})`;
+function searchStores(req, res) {
+    // The UI sends the origin in a JSON body to keep profile coordinates out of URLs.
+    const query = req.method === 'GET' ? req.query : req.body;
+    if (!query || Array.isArray(query) || Object.values(query).some(value =>
+        value != null && typeof value !== 'string' && typeof value !== 'number')) {
+        return res.status(400).json({ message: 'Each search field must be a single value.' });
     }
+    let origin;
+    try {
+        origin = parseOrigin(query.latitude, query.longitude);
+    } catch (err) {
+        return res.status(400).json({ message: err.message });
+    }
+    // The first four arguments are shared. A user or any nutrient bound
+    // (including zero) selects the nutrition procedure.
+    const allParams = getStoreSearchProcedureParams(query);
+    const withNutrition = allParams.slice(4).some(value => value !== null);
+    const params = withNutrition ? allParams : allParams.slice(0, 4);
+    const procedure = withNutrition ? 'SearchStoresByNutrition' : 'SearchStoresBasic';
+    const sql = `CALL ${procedure}(${params.map(() => '?').join(', ')})`;
 
     connection.query(sql, params, function(err, results) {
         if (err) return res.status(500).send(err);
-        res.json(results[0] || []);
+        res.json(rankStores(results[0] || [], origin));
     });
-});
+}
+
+app.get('/api/stores', searchStores);
+app.post('/api/stores/search', searchStores);
 
 
 app.get('/api/stores/names', function(req, res) {
@@ -506,6 +504,12 @@ app.post('/api/users', function(req, res) {
     if (!name || !email || !password) {
         return res.status(400).send({ message: 'name, email, and password are required' });
     }
+    let location;
+    try {
+        location = parseOrigin(location_latitude, location_longitude);
+    } catch (err) {
+        return res.status(400).json({ message: err.message });
+    }
 
     connection.query('SELECT user_id FROM User WHERE email = ?', [email], function(err, existingUsers) {
         if (err) return res.status(500).send(err);
@@ -525,7 +529,7 @@ app.post('/api/users', function(req, res) {
 
             connection.query(
                 sql,
-                [userId, name, email, location_latitude || null, location_longitude || null, password],
+                [userId, name, email, location?.latitude ?? null, location?.longitude ?? null, password],
                 function(insertErr) {
                     if (insertErr) return res.status(500).send(insertErr);
 
@@ -535,8 +539,8 @@ app.post('/api/users', function(req, res) {
                             user_id: userId,
                             name: name,
                             email: email,
-                            location_latitude: location_latitude || null,
-                            location_longitude: location_longitude || null
+                            location_latitude: location?.latitude ?? null,
+                            location_longitude: location?.longitude ?? null
                         }
                     });
                 }

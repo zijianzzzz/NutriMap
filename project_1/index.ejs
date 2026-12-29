@@ -14,21 +14,15 @@
   }
 
   #userButton {
-    position: fixed;
-    right: 25px;
-    bottom: 25px;
-    z-index: 1000;
     border-radius: 25px;
-    padding: 10px 20px;
+    padding: 6px 16px;
   }
 
   #userPanel {
     display: none;
-    position: fixed;
-    right: 25px;
-    bottom: 80px;
     width: 360px;
-    z-index: 1000;
+    max-width: 100%;
+    margin: 0 0 1rem auto;
   }
 
   .user-panel-header {
@@ -119,6 +113,25 @@
     grid-column: span 4;
   }
 
+  .origin {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 14px;
+    align-items: center;
+    padding: 14px;
+    border-bottom: 1px solid #212529;
+  }
+
+  .origin label { margin: 0; font-size: .9rem; font-weight: 600; }
+  .origin input { margin-top: 5px; }
+  .origin small { display: block; color: #555d65; }
+  .distance { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .store-list .distance { padding-right: 1.25rem; }
+  .store-list td { vertical-align: middle; overflow-wrap: anywhere; }
+  .store-list th:first-child { width: 2.75rem; }
+  .store-list th:last-child { width: 6rem; }
+  .store-list th:last-child, .store-list td:last-child:not([colspan]) { text-align: right; }
   .search-submit {
     grid-column: 1 / -1;
     border-bottom: none;
@@ -187,31 +200,32 @@
   }
 
   @media (max-width: 767px) {
-    .search-grid {
-      grid-template-columns: 1fr;
+    .panel-header-row h2 { font-size: 1.35rem; }
+    .store-list { font-size: .9rem; }
+    .store-list .distance { padding-right: .45rem; }
+    .store-list th:last-child { width: 5rem; }
+    .search-grid, .origin, .search-nutrient {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-
-    .search-store,
-    .search-city,
-    .search-zip,
-    .search-nutrient,
-    .search-submit {
-      grid-column: auto;
-    }
-
-    .search-cell {
-      border-right: none;
-    }
-
-    .search-cell:last-child {
-      border-bottom: none;
-    }
+    .search-cell, .origin { min-height: 0; padding: 9px; }
+    .search-cell { grid-column: 1 / -1; border-right: none; }
+    .search-city, .search-zip { grid-column: auto; }
+    .search-city { border-right: 1px solid #212529; }
+    .search-nutrient, .origin { display: grid; gap: 6px 10px; }
+    .origin > div, .search-label { grid-column: 1 / -1; }
+    .search-hint { display: none; }
+    .search-label, .search-cell input { font-size: .9rem; margin: 0; }
+    .search-summary { font-size: .85rem; }
   }
   </style>
 </head>
 
 <body>
-  <button id="userButton" class="btn btn-dark">User</button>
+  <div class="container mt-4">
+    <div class="panel-header-row mb-3">
+      <h2 class="mb-0">NutriMap Store Search</h2>
+      <button id="userButton" class="btn btn-dark" aria-controls="userPanel" aria-expanded="false">User</button>
+    </div>
 
   <div id="userPanel" class="card shadow">
     <div class="card-body">
@@ -235,8 +249,8 @@
           <input type="text" id="signupName" class="form-control mb-2" placeholder="Name">
           <input type="email" id="signupEmail" class="form-control mb-2" placeholder="Email address">
           <input type="password" id="signupPassword" class="form-control mb-2" placeholder="Password">
-          <input type="number" step="any" id="signupLat" class="form-control mb-2" placeholder="Latitude (optional)">
-          <input type="number" step="any" id="signupLng" class="form-control mb-2" placeholder="Longitude (optional)">
+          <input type="number" min="-90" max="90" step="any" id="signupLat" class="form-control mb-2" placeholder="Latitude (optional)">
+          <input type="number" min="-180" max="180" step="any" id="signupLng" class="form-control mb-2" placeholder="Longitude (optional)">
           <button onclick="createUser()" class="btn btn-success btn-block">Create Account</button>
         </div>
       </div>
@@ -257,8 +271,6 @@
     </div>
   </div>
 
-  <div class="container mt-4">
-    <h2>NutriMap Store Search</h2>
     <div class="card mb-4">
       <div class="card-body">
         <div class="search-grid">
@@ -298,26 +310,40 @@
             <input type="number" step="any" id="fiberMax" class="form-control" placeholder="Fiber <= ">
           </div>
 
+          <div class="origin">
+            <div>
+              <strong>Nearest stores first</strong>
+              <small id="originHint">Enter both coordinates for straight-line distance, or leave both blank to sort by name.</small>
+            </div>
+            <label>Latitude
+              <input id="latitude" aria-describedby="originHint" class="form-control" type="number" step="any" min="-90" max="90" placeholder="41.8781">
+            </label>
+            <label>Longitude
+              <input id="longitude" aria-describedby="originHint" class="form-control" type="number" step="any" min="-180" max="180" placeholder="-87.6298">
+            </label>
+          </div>
           <div class="search-cell search-submit">
-            <button onclick="searchStores()" class="btn btn-primary px-5">Search Button</button>
-            <div id="searchSummary" class="search-summary">Search to see matching stores.</div>
+            <button onclick="searchStores()" class="btn btn-primary px-5">Search stores</button>
+            <div id="searchSummary" class="search-summary" role="status">Search to see matching stores.</div>
           </div>
         </div>
       </div>
     </div>
 
     <div class="row">
-      <div class="col-md-7">
+      <div class="col-12" id="storeResults">
         <h4>Stores</h4>
-        <table class="table table-sm table-striped">
+        <div class="table-responsive">
+        <table class="table table-sm table-striped store-list">
           <thead>
-            <tr><th></th><th>Name</th><th>Address</th><th>City</th><th>Action</th></tr>
+            <tr><th></th><th>Name</th><th class="distance">Distance</th><th class="d-none d-md-table-cell">Address</th><th class="d-none d-md-table-cell">City</th><th>Action</th></tr>
           </thead>
           <tbody id="storeTableBody"></tbody>
         </table>
+        </div>
       </div>
 
-      <div class="col-md-5" id="productSection" style="display:none; border-left: 1px solid #dee2e6;">
+      <div class="col-lg-5" id="productSection" style="display:none; border-left: 1px solid #dee2e6;">
         <div class="panel-header-row mb-2">
           <h5 id="activeStoreName" class="mb-0">Manage Products</h5>
           <button type="button" class="btn btn-outline-secondary btn-sm panel-close-btn" onclick="closeProductSection()">&times;</button>
@@ -349,6 +375,10 @@
     let allDiseases = [];
     let selectedDiseaseIds = [];
     let currentSearchFilters = {};
+    let pendingSearch = null;
+    function escapeText(value) {
+      return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    }
     function checkAuth() {
       if ($('#adminPass').val()) return true;
       alert('Enter the catalog edit key first.');
@@ -356,6 +386,16 @@
     }
 
     function searchStores() {
+      if (pendingSearch) pendingSearch.abort();
+      closeProductSection();
+      $('#storeTableBody').empty();
+      const latitude = document.getElementById('latitude');
+      const longitude = document.getElementById('longitude');
+      if (!latitude.reportValidity() || !longitude.reportValidity() ||
+          Boolean(latitude.value) !== Boolean(longitude.value)) {
+        $('#searchSummary').text('Enter both latitude (−90 to 90) and longitude (−180 to 180), or leave both blank.');
+        return;
+      }
       const name = $('#storeSearch').val();
       const city = $('#citySearch').val();
       const zip = $('#zipSearch').val();
@@ -376,39 +416,53 @@
         user_id: currentUser ? currentUser.user_id : ''
       };
 
-      const params = new URLSearchParams({
+      const params = {
         search: name,
         city: city,
         zip_code: zip,
+        latitude: latitude.value,
+        longitude: longitude.value,
         ...currentSearchFilters
-      });
-
-      let url = `/api/stores?${params.toString()}`;
-
-      closeProductSection();
-
-      $.get(url, function(data) {
+      };
+      $('#searchSummary').text('Searching…');
+      pendingSearch = $.ajax({
+        url: '/api/stores/search',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(params)
+      }).done(function(data) {
         let rows = '';
-        $('#searchSummary').text(`Found ${data.length} store${data.length === 1 ? '' : 's'}.`);
+        const order = params.latitude ? 'Nearest first · Straight-line distance' : 'Sorted by name';
+        $('#searchSummary').text(`Found ${data.length} store${data.length === 1 ? '' : 's'}. ${order}`);
 
         data.forEach(store => {
+          const name = escapeText(store.store_name);
+          const address = escapeText(store.address || 'N/A');
+          const city = escapeText(store.city);
+          const id = Number(store.store_id);
+          const distance = Number.isFinite(store.distance_km)
+            ? (store.distance_km < 1 ? Math.round(store.distance_km * 1000) + ' m' : store.distance_km.toFixed(2) + ' km')
+            : '—';
           rows += `<tr>
-            <td><button class="btn btn-outline-secondary btn-sm expand-btn" onclick="toggleMatchingProducts('${store.store_id}', this)">&gt;</button></td>
-            <td>${store.store_name}</td>
-            <td>${store.address || 'N/A'}</td>
-            <td>${store.city}</td>
-            <td><button class="btn btn-info btn-sm" onclick="manageStore('${store.store_id}', '${store.store_name}')">Manage</button></td>
+            <td><button aria-label="Show matching products" class="btn btn-outline-secondary btn-sm expand-btn" onclick="toggleMatchingProducts('${id}', this)">&gt;</button></td>
+            <td><span class="store-name">${name}</span><small class="d-block d-md-none text-muted">${address}, ${city}</small></td>
+            <td class="distance">${distance}</td>
+            <td class="d-none d-md-table-cell">${address}</td>
+            <td class="d-none d-md-table-cell">${city}</td>
+            <td><button class="btn btn-info btn-sm" onclick="manageStore('${id}', this.closest('tr').querySelector('.store-name').textContent)">Manage</button></td>
           </tr>
-          <tr id="products-${store.store_id}" class="product-match-row" style="display:none;">
-            <td colspan="5"><div class="matched-products text-muted">Click &gt; to load matching products.</div></td>
+          <tr id="products-${id}" class="product-match-row" style="display:none;">
+            <td colspan="6"><div class="matched-products text-muted">Click &gt; to load matching products.</div></td>
           </tr>`;
         });
 
         if (data.length === 0) {
-          rows = '<tr><td colspan="5" class="text-center text-muted">No stores matched this search.</td></tr>';
+          rows = '<tr><td colspan="6" class="text-center text-muted">No stores matched this search.</td></tr>';
         }
 
         $('#storeTableBody').html(rows);
+      }).fail(function(xhr, status) {
+        if (status !== 'abort') $('#searchSummary').text(xhr.responseJSON?.message || 'Unable to search stores. Please try again.');
       });
     }
 
@@ -457,6 +511,7 @@
 
     function manageStore(id, name) {
       currentStoreId = id;
+      $('#storeResults').addClass('col-lg-7');
       $('#activeStoreName').text(`Managing: ${name}`);
       $('#productSection').show();
       loadProducts();
@@ -464,6 +519,7 @@
 
     function closeProductSection() {
       currentStoreId = null;
+      $('#storeResults').removeClass('col-lg-7');
       $('#productSection').hide();
       $('#activeStoreName').text('Manage Products');
       $('#productTableBody').html('');
@@ -515,6 +571,7 @@
         loadDiseaseSelection();
       }
       $('#userPanel').toggle();
+      $(this).attr('aria-expanded', $('#userPanel').is(':visible'));
     });
 
     $('#showLoginBtn').click(function() {
@@ -535,6 +592,16 @@
     }
 
     function updateUserPanel() {
+      if (pendingSearch) pendingSearch.abort();
+      closeProductSection();
+      $('#storeTableBody').empty();
+      $('#searchSummary').text('Search to see matching stores.');
+      const lat = currentUser?.location_latitude;
+      const lon = currentUser?.location_longitude;
+      const saved = [lat, lon].every(x => x != null && String(x).trim() !== '' && Number.isFinite(Number(x))) &&
+        Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+      $('#latitude').val(saved ? lat : '');
+      $('#longitude').val(saved ? lon : '');
       if (currentUser) {
         $('#userStatus')
           .html(`Signed in as <strong>${currentUser.name}</strong><br><small>${currentUser.email}</small>`)

@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "test": "node --test -r ts-node/register/transpile-only ../../shared/distance.test.js test/stores.test.cjs",
     "start": "ts-node --transpile-only index.ts",
     "dev": "nodemon --exec ts-node index.ts"
   },

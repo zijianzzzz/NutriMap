@@ -2,13 +2,24 @@ import { Store } from '../models/store';
 import { StoreProduct } from '../models/storeProduct';
 import { store_data, StoreProduct_data } from '../../../data/grocery';
 
-// Get all stores
-export async function getAllStores(): Promise<Store[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(store_data.slice(0, 200));
-    }, 300);
-  });
+import { Origin, rankStores } from '../../../../shared/distance';
+
+export function findStores(
+  filters: { search?: string; city?: string; state?: string; zip_code?: string },
+  origin: Origin | null
+): Store[] {
+  const search = filters.search?.toLowerCase();
+  const city = filters.city?.toLowerCase();
+  const state = filters.state?.toLowerCase();
+  const matches = store_data.filter(store =>
+    (!search || store.store_name.toLowerCase().includes(search)) &&
+    (!city || store.city?.toLowerCase() === city) &&
+    (!state || store.state?.toLowerCase() === state) &&
+    (!filters.zip_code || store.zip_code === filters.zip_code)
+  );
+
+  // Limiting first would hide closer stores outside the first 200 entries.
+  return rankStores(matches, origin).slice(0, 200);
 }
 
 // Get all store names
@@ -24,52 +35,6 @@ export async function getAllStoreNames(): Promise<string[]> {
   });
 }
 
-// Search by store name
-export async function getStoresByName(search: string): Promise<Store[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const filtered = store_data.filter((store) =>
-        store.store_name.toLowerCase().includes(search.toLowerCase())
-      );
-      resolve(filtered.slice(0, 200));
-    }, 300);
-  });
-}
-
-// Filter by city
-export async function getStoresByCity(city: string): Promise<Store[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const filtered = store_data.filter(
-        (store) => store.city && store.city.toLowerCase() === city.toLowerCase()
-      );
-      resolve(filtered.slice(0, 200));
-    }, 300);
-  });
-}
-
-// Filter by state
-export async function getStoresByState(state: string): Promise<Store[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const filtered = store_data.filter(
-        (store) => store.state && store.state.toLowerCase() === state.toLowerCase()
-      );
-      resolve(filtered.slice(0, 200));
-    }, 300);
-  });
-}
-
-export async function getStoresByZipCode(zipCode: string): Promise<Store[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const filtered = store_data.filter(
-        (store) => store.zip_code && store.zip_code === zipCode
-      );
-      resolve(filtered.slice(0, 200));
-    }, 300);
-  });
-}
 
 // Add a store-product record
 export async function addStoreProduct(newItem: StoreProduct): Promise<StoreProduct> {

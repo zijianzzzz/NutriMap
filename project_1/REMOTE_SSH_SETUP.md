@@ -5,7 +5,7 @@ This is the public replacement for the team's machine-specific SSH notes. The cl
 ## Working on a development VM
 
 1. Use a VM you administer and set up your own SSH identity. Keep keys and cloud credentials outside this repository.
-2. Connect through your SSH client or an editor's remote SSH feature. Copy the project folder to the VM, then install dependencies there with `npm ci --ignore-scripts` inside `project_1`.
+2. Connect through your SSH client or an editor's remote SSH feature. Copy `project_1` and `shared` to the VM as sibling directories, then install dependencies with `npm ci --ignore-scripts` inside `project_1`.
 3. Use a disposable database populated with the expected project tables. The server recreates two stored procedures on startup. Do not connect it to a production or shared database.
 4. If you use Cloud SQL, install the platform-specific Cloud SQL Auth Proxy separately. Use your own authorized cloud identity and private connection settings. Point the application at the proxy's loopback address and local port.
 5. Set the environment variables listed in [.env.example](.env.example). Keep the real values only on your development machine.
